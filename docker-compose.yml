@@ -1,13 +1,31 @@
 # DRAFT written by S1 so the team can run the app - S2 (Containerization) owns and will refine this file.
+
+x-db-env: &dbenv
+  DB_HOST: postgres                # service name = DNS name on the Docker network
+  DB_PORT: "5432"
+  DB_NAME: ${DB_NAME:?DB_NAME missing in .env}
+  DB_USER: ${DB_USER:?DB_USER missing in .env}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD missing in .env}
+  AUTO_CREATE_TABLES: "false"      # schema comes from database/init.sql
+
+x-api-health: &apihealth
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 15s
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data                                  # persistent data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro    # schema + seed (first start only)
+    networks: [backend]            # no published port: only the APIs can reach the DB
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 5s
@@ -16,32 +34,48 @@ services:
 
   booking-service:
     build: ./booking-service
-    environment: &dbenv
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      AUTO_CREATE_TABLES: "true"     # schema + sample routes created from the service code (no init.sql)
-    ports: ["8001:8001"]            # Swagger: http://localhost:8001/docs
+    image: ${REGISTRY:-smarttransit}/booking-service:${TAG:-dev}
+    restart: unless-stopped
+    environment:
+      <<: *dbenv
+      SERVICE_PORT: "8001"
+    ports: ["8001:8001"]
+    networks: [backend, frontend]
     depends_on:
       postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *apihealth
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/ready')"]
 
   validation-service:
     build: ./validation-service
+    image: ${REGISTRY:-smarttransit}/validation-service:${TAG:-dev}
+    restart: unless-stopped
     environment:
       <<: *dbenv
       SERVICE_PORT: "8002"
       STRICT_TRAVEL_DATE: ${STRICT_TRAVEL_DATE:-false}
-      AUTO_CREATE_TABLES: "true"     # schema created from the service code (no init.sql)
-    ports: ["8002:8002"]            # Swagger: http://localhost:8002/docs
+    ports: ["8002:8002"]
+    networks: [backend, frontend]
     depends_on:
       postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *apihealth
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/ready')"]
 
   frontend:
     build: ./frontend
-    ports: ["8080:80"]              # Application: http://localhost:8080
-    depends_on: [booking-service, validation-service]
+    image: ${REGISTRY:-smarttransit}/frontend:${TAG:-dev}
+    restart: unless-stopped
+    ports: ["8081:80"]
+    networks: [frontend]
+    depends_on:
+      booking-service: { condition: service_healthy }
+      validation-service: { condition: service_healthy }
+
+networks:
+  backend:     # APIs <-> PostgreSQL
+  frontend:    # nginx <-> APIs
 
 volumes:
   pgdata:

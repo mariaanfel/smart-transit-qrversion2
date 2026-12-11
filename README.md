@@ -2,7 +2,7 @@
 
 DevOps & Cloud Computing - Final Project (Project 2) - 5th-year Software Engineering
 
-**Team:** Student 1 (S1) _name_ - Student 2 (S2) _name_ - Student 3 (S3) _name_ - Student 4 (S4) _name_
+**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) _name_ - Student 4 (S4) _name_
 
 ## 1. Description and functionalities
 A simplified public-transport ticketing system. A passenger books a trip and receives a unique QR ticket; a controller
@@ -33,17 +33,31 @@ Browser -> frontend (nginx) -> /api/booking    -> booking-service    \
 ```
 smart-transit-qr/
 ├── frontend/             single-page app (index.html) + validation.html + admin.html, nginx.conf, Dockerfile
-├── booking-service/      FastAPI: routes, bookings, tickets, QR codes (auto-creates schema + seeds sample routes)
-├── validation-service/   FastAPI: ticket validation (single use), history, stats
+├── booking-service/      FastAPI: routes, bookings, tickets, QR codes, Dockerfile
+├── validation-service/   FastAPI: ticket validation (single use), history, stats, Dockerfile
+├── database/
+│   └── init.sql          PostgreSQL schema: tables, constraints, indexes, validation_stats view, sample routes
 ├── tests/                pytest (booking, validation, simultaneous scans) - shared SQLite, no PostgreSQL needed
-├── docker-compose.yml    frontend + booking + validation + postgres
-├── .env.example          DB credentials
+├── docker-compose.yml    frontend + booking + validation + postgres (networks, volume, healthchecks)
+├── .env.example          template for DB credentials (the real .env is git-ignored)
 └── README.md
 ```
 
-> The database schema is created automatically by the backend services from the SQLAlchemy models
-> (`AUTO_CREATE_TABLES=true` in docker-compose), and sample routes are seeded by `booking-service` on
-> first start. No separate `database/init.sql` file is required to run the application.
+### Database
+The PostgreSQL schema is created by `database/init.sql`, which PostgreSQL runs automatically on the first start
+of an empty data volume (it is mounted into `/docker-entrypoint-initdb.d/`). It contains:
+
+| Table / view | Content |
+|---|---|
+| `routes` | origin, destination, price (sample routes inserted on first start) |
+| `bookings` | booking reference, passenger, route, travel date, quantity (1-10), status |
+| `tickets` | unique ticket ID (the QR value), status `VALID` -> `USED`, `used_at` |
+| `validations` | every scan attempt with its result and reason (audit log) |
+| `validation_stats` (view) | number of validations per day, result and reason (monitoring) |
+
+Constraints (NOT NULL, UNIQUE, CHECK, foreign keys) and indexes protect data integrity and speed up ticket lookups.
+For Docker Compose, `AUTO_CREATE_TABLES=false`: the schema comes only from `init.sql`. The services can still create
+the tables themselves (`AUTO_CREATE_TABLES=true`) for local development and automated tests.
 
 ### API summary
 | Service | Endpoint | Purpose |
@@ -54,9 +68,6 @@ smart-transit-qr/
 Swagger: `http://localhost:8001/docs` and `http://localhost:8002/docs`.
 
 ## 4. Installation and execution
-
-This project contains only the **application part** (frontend + backend + Docker). Database schema/seed
-(CI/CD, Kubernetes, GitHub pipelines) are handled by other team members.
 
 ### Option A - Run the tests (no PostgreSQL needed, uses SQLite)
 ```bash
@@ -69,15 +80,7 @@ This runs 25 tests covering: booking creation, unique ticket IDs, QR PNG generat
 simultaneous scans of the same ticket -> exactly one VALID (atomic update).
 
 ### Option B - Run the full stack with Docker Compose (frontend + backend + PostgreSQL)
-```bash
-cp .env.example .env          # then set a real DB_PASSWORD (the .env file is git-ignored)
-docker compose up --build
-```
-- Application (frontend): http://localhost:8080
-- Booking API + Swagger: http://localhost:8001/docs
-- Validation API + Swagger: http://localhost:8002/docs
-
-Stop with `docker compose down` (add `-v` to also delete the PostgreSQL data volume).
+See section 5 for the details.
 
 ### Option C - Run the backend locally without Docker (for development)
 ```bash
@@ -102,6 +105,41 @@ file so validation sees tickets created by booking.
 > Note: for Option C both services must point to the **same** `DATABASE_URL` so they share data.
 > For the robust multi-writer setup use Option B (PostgreSQL).
 
+## 5. Docker Compose deployment
+Each custom service has its own `Dockerfile` (python:3.12-slim or nginx:1.27-alpine, non-root user for the APIs,
+dependencies installed before the code is copied to use the build cache) and a `.dockerignore` that keeps `.env`,
+tests and caches out of the images. PostgreSQL uses the official `postgres:16-alpine` image.
+
+```bash
+cp .env.example .env          
+docker compose up -d --build
+docker compose ps             # all services should be "Up" and "healthy"
+```
+- Application (frontend): http://localhost:8081 (port 8080 is left free for Jenkins)
+- Validation page: http://localhost:8081/validation.html - Admin page: http://localhost:8081/admin.html
+- Booking API + Swagger: http://localhost:8001/docs
+- Validation API + Swagger: http://localhost:8002/docs
+
+| Feature | How it is configured |
+|---|---|
+| Configuration | all settings come from environment variables; credentials are read from `.env`, never hard-coded |
+| Networking | `backend` network (APIs <-> PostgreSQL) and `frontend` network (nginx <-> APIs); services reach each other by service name (`postgres`, `booking-service`, `validation-service`) |
+| Database isolation | PostgreSQL port is not published: only the APIs can reach it |
+| Persistence | named volume `pgdata` keeps the data when containers are stopped or recreated |
+| Healthchecks | `pg_isready` for PostgreSQL, `/ready` (database reachable) for both APIs |
+| Start order | APIs wait for a healthy database; the frontend waits for healthy APIs |
+| Restart policy | `restart: unless-stopped` on every service |
+| Image names | `${REGISTRY}/<service>:${TAG}` so the same file is reused by the Jenkins pipeline |
+
+Useful commands:
+```bash
+docker compose logs booking-service --tail 30                                         # service logs
+docker compose exec postgres psql -U transit -d transit -c "\dt"                     # list tables
+docker compose exec postgres psql -U transit -d transit -c "SELECT * FROM validation_stats;"
+docker compose down           # stop (data is kept in the pgdata volume)
+docker compose down -v        # stop and delete the data (init.sql runs again on the next start)
+```
+
 ## 6. Jenkins pipeline
 > TODO (S3): describe the 7 stages (Checkout, Build, Test, Build Docker Images, Tag Images, Push Images, Deploy),
 > the trigger on `main`, the credentials used, the image tagging scheme and the registry links.
@@ -119,14 +157,17 @@ file so validation sees tickets created by booking.
 ## 9. Individual responsibilities
 | Student | Role | Main contributions |
 |---|---|---|
-| S1 | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
-| S2 | Database + containerization | _to complete_ |
+| S1 - Laribi Maria Anfel | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
+| S2 - Hachemaoui Khadija | Database + containerization | PostgreSQL schema (database/init.sql: tables, constraints, indexes, validation_stats view, seed routes), persistent volume, docker-compose.yml (networks, healthchecks, env variables, image tags), Dockerfiles and .dockerignore |
 | S3 | CI/CD, Git/GitHub, tests | _to complete_ |
 | S4 | Kubernetes and monitoring | _to complete_ |
 
 ## 10. Testing
 `tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
 rejected, unknown/expired tickets, 10 simultaneous scans -> exactly one VALID).
+
+Manual test with Docker Compose: book a ticket, validate its `TICKET-...` ID once (VALID), validate it again
+(INVALID - ALREADY_USED), validate an unknown ID (INVALID - NOT_FOUND), then check the Admin page or `validation_stats`.
 
 ## 11. Acknowledgements
 Documentation of FastAPI, SQLAlchemy, Docker, Jenkins and Kubernetes. An AI assistant (Claude) was used for guidance and
