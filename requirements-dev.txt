@@ -1,0 +1,4 @@
+# Tools used by the tests (local and Jenkins "Test" stage)
+-r booking-service/requirements.txt
+pytest==8.3.4
+httpx==0.27.2

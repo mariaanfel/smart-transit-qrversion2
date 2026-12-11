@@ -1,0 +1,47 @@
+# DRAFT written by S1 so the team can run the app - S2 (Containerization) owns and will refine this file.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  booking-service:
+    build: ./booking-service
+    environment: &dbenv
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      AUTO_CREATE_TABLES: "true"     # schema + sample routes created from the service code (no init.sql)
+    ports: ["8001:8001"]            # Swagger: http://localhost:8001/docs
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  validation-service:
+    build: ./validation-service
+    environment:
+      <<: *dbenv
+      SERVICE_PORT: "8002"
+      STRICT_TRAVEL_DATE: ${STRICT_TRAVEL_DATE:-false}
+      AUTO_CREATE_TABLES: "true"     # schema created from the service code (no init.sql)
+    ports: ["8002:8002"]            # Swagger: http://localhost:8002/docs
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]              # Application: http://localhost:8080
+    depends_on: [booking-service, validation-service]
+
+volumes:
+  pgdata:

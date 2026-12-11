@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071B4D">
+<title>Travel smarter | Smart Transit QR</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ffb81c'/%3E%3Cpath d='M6 7h12v9H6zM6 12h12' stroke='%23071b4d' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol xmlns="http://www.w3.org/2000/svg" fill="#000000" viewBox="0 0 33 33" version="1.1" id="svgrepo-485645">
+<title>bus</title>
+<path d="M22 29.012c0 0.553 0.447 1 1 1h1c0.552 0 1-0.447 1-1v-2.062h-3v2.062zM8 29.012c0 0.553 0.447 1 1 1h1c0.553 0 1-0.447 1-1v-2.062h-3v2.062zM4.985 25.729c0 0.67 0.544 1.215 1.215 1.215h20.596c0.671 0 1.215-0.545 1.215-1.215 0-0.672 0-0.715 0-0.715h-23.026c0 0 0 0.043 0 0.715zM32 10.012v-2h-3.99l0.001-1.088c0-2.431-2.489-4.937-11.974-4.937-8.338 0-11.052 2.506-11.052 4.937v1.088h-3.985v2h-1v4h1v2h3.985v7.974h23l0.022-14.974h2.993v1h-1v4h1v1h-3v1h4v-2h1v-4h-1zM4.985 15.012h-2.985v-1h1v-4h-1v-1h2.985v6zM12.5 4.95h8c0.276 0 0.5 0.224 0.5 0.5s-0.224 0.5-0.5 0.5h-8c-0.276 0-0.5-0.224-0.5-0.5s0.224-0.5 0.5-0.5zM7.041 9.229c0-0.671 0.544-1.215 1.215-1.215h6.514c0.671 0 1.215 0.544 1.215 1.215v3.583c0 0.672-0.544 1.216-1.215 1.216h-6.514c-0.671 0-1.215-0.544-1.215-1.216v-3.583zM8.988 21.738c-1.007 0-1.822-0.816-1.822-1.822 0-1.008 0.815-1.822 1.822-1.822s1.823 0.814 1.823 1.822c0.001 1.006-0.816 1.822-1.823 1.822zM12 17.012h9v1h-9v-1zM21.032 21.943h-9.006v-0.965h9.006v0.965zM21.032 19.951h-9.006v-0.965h9.006v0.965zM24.008 21.801c-1.007 0-1.822-0.816-1.822-1.822s0.815-1.822 1.822-1.822 1.823 0.816 1.823 1.822-0.816 1.822-1.823 1.822zM26.005 12.812c0 0.672-0.544 1.216-1.216 1.216h-6.562c-0.672 0-1.216-0.544-1.216-1.216v-3.583c0-0.671 0.544-1.215 1.216-1.215h6.562c0.672 0 1.216 0.544 1.216 1.215v3.583z"/>
+</symbol></svg>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#home"><span class="logo"><svg width="22" height="22" viewBox="0 0 33 33" aria-hidden="true"><use href="#svgrepo-485645"></use></svg></span>Smart Transit QR</a>
+  <nav class="main"><a href="#home" data-nav="home" class="">Home</a><a href="#routes" data-nav="routes" class="">Routes</a><a href="#book" data-nav="book" class="">Book</a><a href="#tickets" data-nav="tickets" class="">My tickets</a><a href="#help" data-nav="help" class="">Help</a><a href="validation.html" data-nav="validation" class="cta">Scan QR</a><a href="admin.html" data-nav="admin" class="">Admin</a></nav>
+</div></header>
+<section class="hero" id="home"><div class="deco"></div><div class="deco two"></div><div class="wrap">
+  <span class="eyebrow">SMARTER WAY TO TRAVEL</span>
+  <h1>Where will you <em>go next?</em></h1>
+  <p class="lead">Find your route, book in seconds and travel with a unique QR ticket that is checked once, at boarding.</p>
+  <div class="chips">
+    <div class="chip"><b>1 QR</b>per passenger</div>
+    <div class="chip"><b>Single use</b>validated by the controller</div>
+    <div class="chip"><b id="h-routes">-</b>routes available</div>
+  </div>
+</div></section>
+<main>
+<div class="wrap search"><div class="panel">
+  <div class="head"><div><div class="kicker">PLAN YOUR JOURNEY</div><h2>Find your perfect ride</h2></div><span class="pill">Safe &amp; reliable</span></div>
+  <form id="search" class="grid">
+    <div><label for="from">From</label><select id="from"><option value="" disabled selected>Select departure</option></select></div>
+    <div><label for="to">To</label><select id="to"><option value="" disabled selected>Select destination</option></select></div>
+    <div><label for="sdate">Travel date</label><input id="sdate" type="date" required></div>
+    <div><label for="pax">Passengers</label><select id="pax"></select></div>
+    <div style="grid-column:1/-1"><button class="btn full" type="submit">Search buses</button></div>
+  </form>
+  <div id="smsg" class="msg"></div>
+  <div id="results" class="results"></div>
+</div></div>
+
+<section class="block"><div class="wrap">
+  <div class="sec-head"><div><div class="kicker">MAKE IT EASY</div><h2>Everything in one place</h2></div></div>
+  <div class="tiles">
+    <a class="tile" href="#home"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div><b>Find a bus</b><span>Search routes by city and date</span></a>
+    <a class="tile" href="#book"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2 2 0 0 0 0 3V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2 2 0 0 0 0-3z"/></svg></div><b>Book a ticket</b><span>Confirm your booking in seconds</span></a>
+    <a class="tile" href="#tickets"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></svg></div><b>My tickets</b><span>Access your QR tickets</span></a>
+    <a class="tile" href="#routes"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div><b>Popular routes</b><span>Explore top destinations</span></a>
+  </div>
+</div></section>
+
+<section class="block" id="routes"><div class="wrap">
+  <div class="sec-head"><div><div class="kicker">TRAVEL FURTHER</div><h2>Popular routes</h2></div></div>
+  <div id="routelist" class="routes"><div class="empty">Loading routes...</div></div>
+</div></section>
+
+<section class="block alt" id="book"><div class="wrap">
+  <div class="sec-head"><div><div class="kicker">BOOK YOUR JOURNEY</div><h2>Confirm your booking</h2></div></div>
+  <div class="two">
+    <div class="panel booking">
+      <form id="form" novalidate>
+        <div><label for="route">Transport route</label><select id="route" required><option value="">Loading routes...</option></select></div>
+        <div class="row2 field">
+          <div><label for="date">Travel date</label><input id="date" type="date" required></div>
+          <div><label for="qty">Number of tickets</label><input id="qty" type="number" min="1" max="10" value="1" required></div>
+        </div>
+        <div class="field"><label for="name">Passenger name</label><input id="name" required minlength="2" maxlength="120" placeholder="Maria"></div>
+        <div class="field"><label for="email">Email <span class="hint">(optional)</span></label><input id="email" type="email" maxlength="160" placeholder="maria@example.com"></div>
+        <button id="submit" class="btn full mt" type="submit">Confirm booking</button>
+        <div id="msg" class="msg"></div>
+        <p class="hint">Payment is simulated: no real payment is made.</p>
+      </form>
+    </div>
+    <aside class="summary"><h3>BOOKING SUMMARY</h3>
+      <div class="line"><span>Route</span><b id="s-route">-</b></div>
+      <div class="line"><span>Date</span><b id="s-date">-</b></div>
+      <div class="line"><span>Tickets</span><b id="s-qty">1</b></div>
+      <div class="total"><span>Total</span><span id="s-total">-</span></div>
+      <p class="hint" style="color:#9fb1da;margin-bottom:0">A unique QR code is generated for each ticket after confirmation.</p>
+    </aside>
+  </div>
+</div></section>
+
+<section class="block" id="tickets"><div class="wrap">
+  <div class="sec-head"><div><div class="kicker">YOUR JOURNEYS</div><h2>My tickets</h2></div></div>
+  <div class="panel" style="margin-bottom:1.2rem">
+    <form id="lookup" class="row2" style="align-items:end"><div><label for="ref">Booking reference</label><input id="ref" placeholder="BK-3F9A21CC"></div>
+    <div><button class="btn" type="submit">Show my tickets</button></div></form>
+    <div id="tmsg" class="msg"></div>
+  </div>
+  <div id="mytickets"><div class="empty">Book a ticket or enter a booking reference to see your QR tickets.</div></div>
+</div></section>
+</main>
+<div class="band"><div class="wrap">
+  <div><b id="b-routes">-</b><span>Routes</span></div><div><b id="b-cities">-</b><span>Cities connected</span></div>
+  <div><b id="b-tickets">-</b><span>Tickets issued</span></div><div><b id="b-valid">-</b><span>Tickets validated</span></div></div></div>
+<footer class="foot" id="help"><div class="wrap">
+  <div><b style="color:#fff">Smart Transit QR</b><br>Every journey starts with a better way to move.</div>
+  <div>Need help? Keep your booking reference (BK-XXXXXXXX): it opens your QR tickets in "My tickets".</div>
+  <div>DevOps &amp; Cloud Computing project</div>
+</div></footer>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

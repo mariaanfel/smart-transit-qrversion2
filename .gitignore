@@ -1,0 +1,17 @@
+# secrets - NEVER commit
+.env
+*.env
+!.env.example
+k8s/secret.yaml
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.db
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
