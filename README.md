@@ -147,7 +147,7 @@ docker compose down -v        # stop and delete the data (init.sql runs again on
 ## 6. Jenkins pipeline
 Jenkins is used to automate the Continuous Integration and Continuous Delivery (CI/CD) process of the Smart Transit QR application. The pipeline is defined in the Jenkinsfile stored at the root of the GitHub repository.
 
-Jenkins environment
+# Jenkins environment
 
 Jenkins runs in a customized Docker container based on jenkins/jenkins:lts-jdk21.
 
