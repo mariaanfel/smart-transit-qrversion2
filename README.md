@@ -2,7 +2,7 @@
 
 DevOps & Cloud Computing - Final Project (Project 2) - 5th-year Software Engineering
 
-**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) _name_ - Student 4 (S4) _name_
+**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) Oubouchou Ouissam - Student 4 (S4) _name_
 
 ## 1. Description and functionalities
 A simplified public-transport ticketing system. A passenger books a trip and receives a unique QR ticket; a controller
@@ -37,9 +37,13 @@ smart-transit-qr/
 ├── validation-service/   FastAPI: ticket validation (single use), history, stats, Dockerfile
 ├── database/
 │   └── init.sql          PostgreSQL schema: tables, constraints, indexes, validation_stats view, sample routes
+|__jenkins
+|   |__ Dockerfile        Jenkins custom image with Python, Docker CLI and Docker Compose
 ├── tests/                pytest (booking, validation, simultaneous scans) - shared SQLite, no PostgreSQL needed
 ├── docker-compose.yml    frontend + booking + validation + postgres (networks, volume, healthchecks)
 ├── .env.example          template for DB credentials (the real .env is git-ignored)
+|___ Jenkinsfile          Jenkins CI/CD pipeline (checkout, build, test, Docker image build, tagging, push to Docker Hub,
+|                          Compose validation)
 └── README.md
 ```
 
@@ -141,8 +145,76 @@ docker compose down -v        # stop and delete the data (init.sql runs again on
 ```
 
 ## 6. Jenkins pipeline
-> TODO (S3): describe the 7 stages (Checkout, Build, Test, Build Docker Images, Tag Images, Push Images, Deploy),
-> the trigger on `main`, the credentials used, the image tagging scheme and the registry links.
+Jenkins is used to automate the Continuous Integration and Continuous Delivery (CI/CD) process of the Smart Transit QR application. The pipeline is defined in the Jenkinsfile stored at the root of the GitHub repository.
+
+Jenkins environment
+
+Jenkins runs in a customized Docker container based on jenkins/jenkins:lts-jdk21.
+
+Python 3, Git, Docker CLI and Docker Compose are installed in the Jenkins image.
+
+Jenkins uses the Docker socket to build and publish Docker images.
+
+The source code is retrieved from the GitHub repository: mariaanfel/smart-transit-qrversion2.
+
+Docker Hub is used as the container image registry.
+
+Docker Hub credentials are securely stored in Jenkins Credentials (dockerhub-credentials) and are never hard-coded in the Jenkinsfile.
+
+# Pipeline stages
+
+The pipeline contains seven stages:
+
+Stage                               Description
+
+1. Checkout                 Clones the main branch from the GitHub repository.
+
+2. Build                     Creates a Python virtual environment and installs the project dependencies from requirements-                                 dev.txt.
+
+3. Test                       Executes the automated test suite using Pytest to verify booking, QR generation, ticket                                      validation and simultaneous scans.
+
+4. Build Docker Images         Builds three Docker images: booking-service, validation-service and frontend.
+
+5. Tag Images                  Assigns two tags to each image: latest and the Jenkins build number.
+
+6. Push Images                 Authenticates with Docker Hub using Jenkins credentials and publishes all six image tags.
+
+7. Deploy                     Validates the Docker Compose configuration using temporary CI environment variables. This                                    stage prepares deployment but does not start the application or deploy it to a production                                    environment.
+
+
+# Docker image tagging strategy
+
+Each service is published with two tags:
+
+      latest: identifies the most recent published image.
+
+      <BUILD_NUMBER>: identifies the image produced by a specific Jenkins build.
+
+Docker Hub repositories:
+
+   Booking service: https://hub.docker.com/r/ouissamwiwi/booking-service
+
+   Validation service: https://hub.docker.com/r/ouissamwiwi/validation-service
+
+   Frontend: https://hub.docker.com/r/ouissamwiwi/frontend
+
+   Pipeline execution and verification
+
+The pipeline is configured to retrieve the Jenkinsfile from the main branch. The first build was launched manually from the Jenkins dashboard.
+
+# Successful execution results:
+
+All seven pipeline stages completed successfully.
+
+All 25 automated tests passed.
+
+The three Docker images were successfully built and published to Docker Hub.
+
+Both latest and build-number tags were verified in the three Docker Hub repositories.
+
+Docker Compose configuration validation completed successfully.
+
+The Jenkins pipeline automates testing, container image creation and image publication, ensuring that the application is validated before its images are distributed.
 
 ## 7. Kubernetes deployment
 > TODO (S4): cluster setup (Minikube/k3s), `kubectl apply -f k8s/`, how to access the app, scaling to 2 replicas,
@@ -159,8 +231,8 @@ docker compose down -v        # stop and delete the data (init.sql runs again on
 |---|---|---|
 | S1 - Laribi Maria Anfel | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
 | S2 - Hachemaoui Khadija | Database + containerization | PostgreSQL schema (database/init.sql: tables, constraints, indexes, validation_stats view, seed routes), persistent volume, docker-compose.yml (networks, healthchecks, env variables, image tags), Dockerfiles and .dockerignore |
-| S3 | CI/CD, Git/GitHub, tests | _to complete_ |
-| S4 | Kubernetes and monitoring | _to complete_ |
+| S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and automated testing | _to complete_ |
+| S4 | Kubernetes and monitoring | Jenkins configuration and custom Docker image (Java 21, Python, Docker CLI and Docker Compose), Jenkinsfile with seven pipeline stages, GitHub integration, Pytest automation (25 passing tests), Docker image building, tagging and publishing to Docker Hub, Docker Compose configuration validation |
 
 ## 10. Testing
 `tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
