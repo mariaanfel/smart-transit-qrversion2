@@ -231,8 +231,8 @@ The Jenkins pipeline automates testing, container image creation and image publi
 |---|---|---|
 | S1 - Laribi Maria Anfel | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
 | S2 - Hachemaoui Khadija | Database + containerization | PostgreSQL schema (database/init.sql: tables, constraints, indexes, validation_stats view, seed routes), persistent volume, docker-compose.yml (networks, healthchecks, env variables, image tags), Dockerfiles and .dockerignore |
-| S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and automated testing | _to complete_ |
-| S4 | Kubernetes and monitoring | Jenkins configuration and custom Docker image (Java 21, Python, Docker CLI and Docker Compose), Jenkinsfile with seven pipeline stages, GitHub integration, Pytest automation (25 passing tests), Docker image building, tagging and publishing to Docker Hub, Docker Compose configuration validation |
+| S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and automated testing | Jenkins configuration and custom Docker image (Java 21, Python, Docker CLI and Docker Compose), Jenkinsfile with seven pipeline stages, GitHub integration, Pytest automation (25 passing tests), Docker image building, tagging and publishing to Docker Hub, Docker Compose configuration validation |
+| S4 | Kubernetes and monitoring | _to complete_ |
 
 ## 10. Testing
 `tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
