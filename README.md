@@ -2,7 +2,7 @@
 
 DevOps & Cloud Computing - Final Project (Project 2) - 5th-year Software Engineering
 
-**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) Oubouchou Ouissam - Student 4 (S4) _name_
+**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) Oubouchou Ouissam - Student 4 (S4) Hanifi Amira
 
 ## 1. Description and functionalities
 A simplified public-transport ticketing system. A passenger books a trip and receives a unique QR ticket; a controller
@@ -217,8 +217,52 @@ Docker Compose configuration validation completed successfully.
 The Jenkins pipeline automates testing, container image creation and image publication, ensuring that the application is validated before its images are distributed.
 
 ## 7. Kubernetes deployment
-> TODO (S4): cluster setup (Minikube/k3s), `kubectl apply -f k8s/`, how to access the app, scaling to 2 replicas,
-> pod recovery, monitoring/logs.
+
+The application is deployed on a local Minikube cluster, in the `smart-transit` namespace. The manifests are in `k8s/`.
+
+| Component | Kubernetes resources |
+|---|---|
+| frontend | Deployment (2 replicas), NodePort Service |
+| booking-service | Deployment (2 replicas), ClusterIP Service |
+| validation-service | Deployment (2 replicas), ClusterIP Service |
+| postgres | Deployment (1 replica), ClusterIP Service, PersistentVolumeClaim (1 Gi) |
+| Configuration | ConfigMap `app-config` (settings), ConfigMap `db-init` (database schema), Secret `db-secret` (credentials) |
+
+### Deployment
+Start Docker, then run from the repository root:
+
+```bash
+minikube start --driver=docker --cpus=2 --memory=3072
+minikube addons enable metrics-server
+kubectl apply -f k8s/00-namespace.yaml
+kubectl create configmap db-init --from-file=01-init.sql=database/init.sql -n smart-transit
+cp k8s/templates/secret.example.yaml k8s/secret.yaml   # then change the password
+kubectl apply -f k8s/
+kubectl get pods,services -n smart-transit
+```
+
+### Access
+```bash
+kubectl port-forward -n smart-transit service/frontend 8090:80
+```
+Open http://localhost:8090 (validation: `/validation.html`, admin: `/admin.html`).
+
+### Scaling and recovery
+```bash
+kubectl scale deployment booking-service --replicas=3 -n smart-transit
+kubectl delete pod <pod-name> -n smart-transit     # Kubernetes creates a replacement
+```
+Database data is stored in the PersistentVolumeClaim, so it survives a restart of the PostgreSQL pod.
+
+### Monitoring
+```bash
+kubectl get pods -n smart-transit
+kubectl logs -l app=validation-service -n smart-transit --prefix --tail=30
+kubectl top pods -n smart-transit
+kubectl get events -n smart-transit --sort-by=.lastTimestamp
+minikube dashboard
+```
+Liveness probes (`/health`) and readiness probes (`/ready`) check both APIs. Validation counters are available at `/api/validation/stats`.
 
 ## 8. Git workflow
 - `main`: stable branch, deployed by Jenkins. `dev`: integration branch. Work happens on `feature/*` branches.
@@ -232,7 +276,7 @@ The Jenkins pipeline automates testing, container image creation and image publi
 | S1 - Laribi Maria Anfel | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
 | S2 - Hachemaoui Khadija | Database + containerization | PostgreSQL schema (database/init.sql: tables, constraints, indexes, validation_stats view, seed routes), persistent volume, docker-compose.yml (networks, healthchecks, env variables, image tags), Dockerfiles and .dockerignore |
 | S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and automated testing | Jenkins configuration and custom Docker image (Java 21, Python, Docker CLI and Docker Compose), Jenkinsfile with seven pipeline stages, GitHub integration, Pytest automation (25 passing tests), Docker image building, tagging and publishing to Docker Hub, Docker Compose configuration validation |
-| S4 | Kubernetes and monitoring | _to complete_ |
+| S4 - Hanifi Amira | Kubernetes and monitoring | Kubernetes manifests, ConfigMaps, Secret template, PersistentVolumeClaim, deployment on Minikube, scaling and pod recovery tests, monitoring with logs and Kubernetes status |
 
 ## 10. Testing
 `tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
