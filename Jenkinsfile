@@ -1,6 +1,9 @@
 
 pipeline {
     agent any
+    triggers {
+    pollSCM('H/2 * * * *')
+}
 
     environment {
         DOCKERHUB_USER = 'ouissamwiwi'
@@ -75,17 +78,44 @@ stage('Tag Images') {
     }
     stage('Deploy') {
     steps {
-        sh '''
-            echo "Preparing Smart Transit deployment..."
+        withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+            sh '''
+                echo "Preparing Kubernetes deployment..."
 
-            DB_NAME=smarttransit_ci \
-            DB_USER=ci_user \
-            DB_PASSWORD=ci_password \
-            docker compose config --quiet
+                kubectl apply -f k8s/00-namespace.yaml
+                kubectl apply -f k8s/config.yaml
 
-            echo "Docker Compose configuration is valid."
-            echo "Deployment preparation completed."
-        '''
+                kubectl create configmap db-init \
+                    --from-file=init.sql=database/init.sql \
+                    -n smart-transit \
+                    --dry-run=client -o yaml | kubectl apply -f -
+
+                kubectl apply -f k8s/postgres.yaml
+                kubectl rollout status deployment/postgres -n smart-transit --timeout=180s
+
+                kubectl apply -f k8s/booking-service.yaml
+                kubectl apply -f k8s/validation-service.yaml
+                kubectl apply -f k8s/frontend.yaml
+
+                kubectl set image deployment/booking-service \
+                    booking-service=${DOCKERHUB_USER}/booking-service:${BUILD_NUMBER} \
+                    -n smart-transit
+
+                kubectl set image deployment/validation-service \
+                    validation-service=${DOCKERHUB_USER}/validation-service:${BUILD_NUMBER} \
+                    -n smart-transit
+
+                kubectl set image deployment/frontend \
+                    frontend=${DOCKERHUB_USER}/frontend:${BUILD_NUMBER} \
+                    -n smart-transit
+
+                kubectl rollout status deployment/booking-service -n smart-transit --timeout=180s
+                kubectl rollout status deployment/validation-service -n smart-transit --timeout=180s
+                kubectl rollout status deployment/frontend -n smart-transit --timeout=180s
+
+                echo "Kubernetes deployment completed successfully."
+            '''
+        }
     }
 }
 

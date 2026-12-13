@@ -21,5 +21,8 @@ COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 # Copy Docker Compose plugin into Jenkins
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 
+# Install kubectl
+RUN curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" && chmod +x /usr/local/bin/kubectl
+
 # Return to Jenkins user
 USER jenkins
