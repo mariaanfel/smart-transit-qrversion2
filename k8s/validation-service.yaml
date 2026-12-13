@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: validation-service
+  namespace: smart-transit
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: validation-service}
+  template:
+    metadata:
+      labels: {app: validation-service}
+    spec:
+      containers:
+        - name: validation-service
+          image: ouissamwiwi/validation-service:latest
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - configMapRef: {name: app-config}
+            - secretRef: {name: db-secret}
+          env:
+            - {name: SERVICE_PORT, value: "8002"}
+          readinessProbe:
+            httpGet: {path: /ready, port: 8002}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: 8002}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: validation-service
+  namespace: smart-transit
+spec:
+  selector: {app: validation-service}
+  ports:
+    - {port: 8002, targetPort: 8002}

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: smart-transit
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: transit
+  AUTO_CREATE_TABLES: "false"
+  STRICT_TRAVEL_DATE: "false"
