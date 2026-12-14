@@ -89,3 +89,8 @@ def test_admin_lists(booking_client, make_booking):
     assert len(booking_client.get("/bookings").json()) == 2
     tickets = booking_client.get("/tickets").json()
     assert len(tickets) == 3 and {"ticket_id", "passenger_name", "status", "route"} <= set(tickets[0])
+
+
+def test_intentional_ci_failure():
+    assert False, 'Intentional failure for CI/CD demonstration'
+
