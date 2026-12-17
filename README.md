@@ -1,13 +1,21 @@
-# Smart Transit and QR Ticketing System
 
-DevOps & Cloud Computing - Final Project (Project 2) - 5th-year Software Engineering
+DevOps & Cloud Computing - Final Project  - 5th-year Software Engineering
 
-**Team:** Student 1 (S1) Laribi Maria Anfel - Student 2 (S2) Hachemaoui Khadija - Student 3 (S3) Oubouchou Ouissam - Student 4 (S4) Hanifi Amira
+Project title:Smart Transit and QR Ticketing System (Project 2)
 
-## 1. Description and functionalities
+Repository: https://github.com/mariaanfel/smart-transit-qrversion2
+
+| Student | Name | Role |
+| ------- | ---- | ---- |
+| S1 | Laribi Maria Anfel | Application / API and service developer/Git/GitHub|
+| S2 | Hachemaoui Khadija | Database and containerization |
+| S3 | Oubouchou Ouissam | CI/CD,automated testing |
+| S4 | Hanifi Amira | Kubernetes and monitoring |
+
+1. Description and functionalities
 A simplified public-transport ticketing system. A passenger books a trip and receives a unique QR ticket; a controller
 scans the QR code and the validation service answers **VALID** or **INVALID**. A ticket can be used **only once**, even if two
-controllers scan it at the same moment (atomic database update). Payments are simulated.
+controllers scan it at the same moment (atomic database update). Payments are simulated(no payment integration).
 
 | Module | Functionality |
 |---|---|
@@ -17,35 +25,31 @@ controllers scan it at the same moment (atomic database update). Payments are si
 | History | bookings, tickets (status, used_at) and every validation attempt stored in PostgreSQL |
 | Admin page | all bookings, tickets, validation history and validation counters |
 
-## 2. Technologies
+2. Technologies
 Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 16, qrcode, HTML/CSS/JavaScript, nginx, Docker, Docker Compose,
 Jenkins, Docker Hub / GHCR, Kubernetes (Minikube or k3s), pytest, Git/GitHub.
+ 
+3. Architecture
 
-## 3. Architecture
-> TODO (all): insert the architecture diagram image here (`docs/architecture.png`) showing the real services,
 > communication paths (GitHub -> Jenkins -> registry -> Kubernetes) and the deployment environment.
 
-```
 Browser -> frontend (nginx) -> /api/booking    -> booking-service    \
                             -> /api/validation -> validation-service  -> PostgreSQL
-```
+### Repository structure
 
-```
 smart-transit-qr/
 ├── frontend/             single-page app (index.html) + validation.html + admin.html, nginx.conf, Dockerfile
 ├── booking-service/      FastAPI: routes, bookings, tickets, QR codes, Dockerfile
-├── validation-service/   FastAPI: ticket validation (single use), history, stats, Dockerfile
-├── database/
-│   └── init.sql          PostgreSQL schema: tables, constraints, indexes, validation_stats view, sample routes
-|__jenkins
-|   |__ Dockerfile        Jenkins custom image with Python, Docker CLI and Docker Compose
-├── tests/                pytest (booking, validation, simultaneous scans) - shared SQLite, no PostgreSQL needed
+├── validation-service/   FastAPI: single-use ticket validation, history, stats, Dockerfile
+├── database/init.sql     PostgreSQL schema: tables, constraints, indexes, validation_stats view, sample routes
+├── jenkins/Dockerfile    custom Jenkins image (Java 21, Python, Docker CLI, Docker Compose)
+├── k8s/                  Kubernetes manifests (namespace, config, postgres, booking, validation, frontend)
+├── tests/                pytest (booking, validation, simultaneous scans) - SQLite, no PostgreSQL needed
+├── docs/architecture.png architecture diagram
 ├── docker-compose.yml    frontend + booking + validation + postgres (networks, volume, healthchecks)
 ├── .env.example          template for DB credentials (the real .env is git-ignored)
-|___ Jenkinsfile          Jenkins CI/CD pipeline (checkout, build, test, Docker image build, tagging, push to Docker Hub,
-|                          Compose validation)
+├── Jenkinsfile           CI/CD pipeline
 └── README.md
-```
 
 ### Database
 The PostgreSQL schema is created by `database/init.sql`, which PostgreSQL runs automatically on the first start
@@ -71,79 +75,66 @@ the tables themselves (`AUTO_CREATE_TABLES=true`) for local development and auto
 
 Swagger: `http://localhost:8001/docs` and `http://localhost:8002/docs`.
 
-## 4. Installation and execution
+4. Installation and execution
 
-### Option A - Run the tests (no PostgreSQL needed, uses SQLite)
+**Prerequisites:** Git, Docker (with Compose v2), Python 3.12 (only for tests / local dev), and for Kubernetes: Minikube or k3s and `kubectl`.
+
+```bash
+git clone https://github.com/mariaanfel/smart-transit-qrversion2.git
+cd smart-transit-qrversion2
+```
+
+### Option A - Run the tests (no PostgreSQL needed)
+
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 pytest -v
 ```
-This runs 25 tests covering: booking creation, unique ticket IDs, QR PNG generation, validation
-(VALID first scan, INVALID second scan = single use, unknown/expired tickets rejected), and 10
-simultaneous scans of the same ticket -> exactly one VALID (atomic update).
 
-### Option B - Run the full stack with Docker Compose (frontend + backend + PostgreSQL)
-See section 5 for the details.
+25 tests cover booking creation, unique ticket IDs, QR PNG generation, validation (first scan VALID, second scan INVALID = single use, unknown/expired tickets rejected) and 10 simultaneous scans of the same ticket -> exactly one VALID.
 
-### Option C - Run the backend locally without Docker (for development)
-```bash
-# Terminal 1 - booking service (port 8001)
-cd booking-service
-pip install -r requirements.txt
-DATABASE_URL=sqlite:///./booking.db AUTO_CREATE_TABLES=true uvicorn app.main:app --port 8001
+### Option B - Full stack with Docker Compose (recommended)
 
-# Terminal 2 - validation service (port 8002)
-cd validation-service
-pip install -r requirements.txt
-DATABASE_URL=sqlite:///./booking.db AUTO_CREATE_TABLES=true uvicorn app.main:app --port 8002
-
-# Terminal 3 - frontend (any static server on a dev port, e.g. 8000)
-cd frontend
-python -m http.server 8000
-```
-Then open http://localhost:8000. The frontend `js/config.js` detects the dev port and calls the
-services directly on 8001/8002 (CORS is enabled). Both services share the same `booking.db` SQLite
-file so validation sees tickets created by booking.
-
-> Note: for Option C both services must point to the **same** `DATABASE_URL` so they share data.
-> For the robust multi-writer setup use Option B (PostgreSQL).
-
+See section 5.
 ## 5. Docker Compose deployment
-Each custom service has its own `Dockerfile` (python:3.12-slim or nginx:1.27-alpine, non-root user for the APIs,
-dependencies installed before the code is copied to use the build cache) and a `.dockerignore` that keeps `.env`,
-tests and caches out of the images. PostgreSQL uses the official `postgres:16-alpine` image.
+
+Each custom service has its own `Dockerfile` (`python:3.12-slim` or `nginx:1.27-alpine`, non-root user for the APIs, dependencies installed before the code is copied to use the build cache) and a `.dockerignore` that keeps `.env`, tests and caches out of the images. PostgreSQL uses the official `postgres:16-alpine` image.
 
 ```bash
-cp .env.example .env          
+cp .env.example .env          # then edit the password
 docker compose up -d --build
-docker compose ps             # all services should be "Up" and "healthy"
+docker compose ps             # all services "Up" and "healthy"
 ```
-- Application (frontend): http://localhost:8081 (port 8080 is left free for Jenkins)
-- Validation page: http://localhost:8081/validation.html - Admin page: http://localhost:8081/admin.html
-- Booking API + Swagger: http://localhost:8001/docs
-- Validation API + Swagger: http://localhost:8002/docs
+
+| URL | Purpose |
+| --- | ------- |
+| <http://localhost:8081> | Application (port 8080 is left free for Jenkins) |
+| <http://localhost:8081/validation.html> | Ticket validation page |
+| <http://localhost:8081/admin.html> | Admin page |
+| <http://localhost:8001/docs> | Booking API (Swagger) |
+| <http://localhost:8002/docs> | Validation API (Swagger) |
 
 | Feature | How it is configured |
-|---|---|
+| ------- | -------------------- |
 | Configuration | all settings come from environment variables; credentials are read from `.env`, never hard-coded |
-| Networking | `backend` network (APIs <-> PostgreSQL) and `frontend` network (nginx <-> APIs); services reach each other by service name (`postgres`, `booking-service`, `validation-service`) |
-| Database isolation | PostgreSQL port is not published: only the APIs can reach it |
-| Persistence | named volume `pgdata` keeps the data when containers are stopped or recreated |
-| Healthchecks | `pg_isready` for PostgreSQL, `/ready` (database reachable) for both APIs |
-| Start order | APIs wait for a healthy database; the frontend waits for healthy APIs |
-| Restart policy | `restart: unless-stopped` on every service |
-| Image names | `${REGISTRY}/<service>:${TAG}` so the same file is reused by the Jenkins pipeline |
+| Networking | `backend` network (APIs <-> PostgreSQL) and `frontend` network (nginx <-> APIs); services reach each other by name |
+| Database isolation | PostgreSQL port is not published |
+| Persistence | named volume `pgdata` keeps data across stops and re-creations |
+| Healthchecks | `pg_isready` for PostgreSQL, `/ready` for both APIs |
+| Start order | APIs wait for a healthy database; frontend waits for healthy APIs |
+| Restart policy | `restart: unless-stopped` |
+| Image names | `${REGISTRY}/<service>:${TAG}` |
 
 Useful commands:
-```bash
-docker compose logs booking-service --tail 30                                         # service logs
-docker compose exec postgres psql -U transit -d transit -c "\dt"                     # list tables
-docker compose exec postgres psql -U transit -d transit -c "SELECT * FROM validation_stats;"
-docker compose down           # stop (data is kept in the pgdata volume)
-docker compose down -v        # stop and delete the data (init.sql runs again on the next start)
-```
 
+```bash
+docker compose logs booking-service --tail 30
+docker compose exec postgres psql -U transit -d transit -c "\dt"
+docker compose exec postgres psql -U transit -d transit -c "SELECT * FROM validation_stats;"
+docker compose down           # stop (data kept in pgdata)
+docker compose down -v        # stop and delete data (init.sql runs again next start)
+```
 ## 6. Jenkins pipeline
 Jenkins is used to automate the Continuous Integration and Continuous Delivery (CI/CD) process of the Smart Transit QR application. The pipeline is defined in the Jenkinsfile stored at the root of the GitHub repository.
 
@@ -182,7 +173,7 @@ Stage                               Description
 7. Deploy                     Validates the Docker Compose configuration using temporary CI environment variables. This                                    stage prepares deployment but does not start the application or deploy it to a production                                    environment.
 
 
-# Docker image tagging strategy
+Docker image tagging strategy
 
 Each service is published with two tags:
 
@@ -216,7 +207,7 @@ Docker Compose configuration validation completed successfully.
 
 The Jenkins pipeline automates testing, container image creation and image publication, ensuring that the application is validated before its images are distributed.
 
-## 7. Kubernetes deployment
+7. Kubernetes deployment
 
 The application is deployed on a local Minikube cluster, in the `smart-transit` namespace. The manifests are in `k8s/`.
 
@@ -247,14 +238,14 @@ kubectl port-forward -n smart-transit service/frontend 8090:80
 ```
 Open http://localhost:8090 (validation: `/validation.html`, admin: `/admin.html`).
 
-### Scaling and recovery
+Scaling and recovery
 ```bash
 kubectl scale deployment booking-service --replicas=3 -n smart-transit
 kubectl delete pod <pod-name> -n smart-transit     # Kubernetes creates a replacement
 ```
 Database data is stored in the PersistentVolumeClaim, so it survives a restart of the PostgreSQL pod.
 
-### Monitoring
+Monitoring
 ```bash
 kubectl get pods -n smart-transit
 kubectl logs -l app=validation-service -n smart-transit --prefix --tail=30
@@ -264,27 +255,25 @@ minikube dashboard
 ```
 Liveness probes (`/health`) and readiness probes (`/ready`) check both APIs. Validation counters are available at `/api/validation/stats`.
 
-## 8. Git workflow
+8. Git workflow
 - `main`: stable branch, deployed by Jenkins. `dev`: integration branch. Work happens on `feature/*` branches.
 - Every change goes through a **pull request** reviewed by another member; commit messages follow
   `type(scope): message` (`feat`, `fix`, `docs`, `test`, `ci`, `build`, `chore`).
 - No password, token or `.env` is ever committed (see `.gitignore`, `.env.example`, Kubernetes Secret template).
+ 
+9. Individual team responsibilities.
 
-## 9. Individual responsibilities
 | Student | Role | Main contributions |
-|---|---|---|
-| S1 - Laribi Maria Anfel | Application / API and service developer | booking-service, validation-service, QR generation, atomic ticket consumption, application tests, frontend |
-| S2 - Hachemaoui Khadija | Database + containerization | PostgreSQL schema (database/init.sql: tables, constraints, indexes, validation_stats view, seed routes), persistent volume, docker-compose.yml (networks, healthchecks, env variables, image tags), Dockerfiles and .dockerignore |
-| S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and automated testing | Jenkins configuration and custom Docker image (Java 21, Python, Docker CLI and Docker Compose), Jenkinsfile with seven pipeline stages, GitHub integration, Pytest automation (25 passing tests), Docker image building, tagging and publishing to Docker Hub, Docker Compose configuration validation |
-| S4 - Hanifi Amira | Kubernetes and monitoring | Kubernetes manifests, ConfigMaps, Secret template, PersistentVolumeClaim, deployment on Minikube, scaling and pod recovery tests, monitoring with logs and Kubernetes status |
+| ------- | ---- | ------------------ |
+| S1 - Laribi Maria Anfel | Application / API and service developer | `booking-service` and `validation-service` (FastAPI + SQLAlchemy), booking logic and references, unique ticket IDs, QR code generation, atomic single-use ticket consumption, health/readiness endpoints, complete frontend (booking page, validation page, admin page, nginx reverse proxy configuration), application tests (pytest) |
+| S2 - Hachemaoui Khadija | Database + containerization | `database/init.sql` (tables, constraints, indexes, `validation_stats` view, seed routes), persistent volume, `docker-compose.yml` (networks, healthchecks, env variables, image tags), Dockerfiles and `.dockerignore` |
+| S3 - Oubouchou Ouissam | CI/CD, Git/GitHub and testing | Jenkins custom image, `Jenkinsfile` (7 stages), GitHub integration, pytest automation, Docker image build/tag/push to Docker Hub, Kubernetes deploy stage |
+| S4 - Hanifi Amira | Kubernetes and monitoring | Kubernetes manifests, ConfigMaps, Secret template, PersistentVolumeClaim, Minikube deployment, scaling and pod-recovery tests, monitoring with logs and Kubernetes status |
 
-## 10. Testing
-`tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
+10. Testing
+tests/test_booking.py` and `tests/test_validation.py` run with pytest (booking, unique tickets, QR, valid scan, second scan
 rejected, unknown/expired tickets, 10 simultaneous scans -> exactly one VALID).
 
 Manual test with Docker Compose: book a ticket, validate its `TICKET-...` ID once (VALID), validate it again
 (INVALID - ALREADY_USED), validate an unknown ID (INVALID - NOT_FOUND), then check the Admin page or `validation_stats`.
 
-## 11. Acknowledgements
-Documentation of FastAPI, SQLAlchemy, Docker, Jenkins and Kubernetes. An AI assistant (Claude) was used for guidance and
-code drafts; every team member reviewed, understood and adapted the code.
